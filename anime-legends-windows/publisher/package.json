@@ -1,0 +1,42 @@
+{
+  "name": "anime-legends-update-publisher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build and publish Anime Legends Windows updates to GitHub Releases",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.animelegends.updatepublisher",
+    "productName": "Anime Legends Update Publisher",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "renderer.js",
+      "styles.css"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Anime-Legends-Update-Publisher-${version}.exe"
+    }
+  }
+}

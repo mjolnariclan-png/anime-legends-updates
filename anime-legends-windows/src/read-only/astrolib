@@ -1,0 +1,679 @@
+/**
+ * ============================================================================
+ * ASTROCADE LIBRARY (lib) - API REFERENCE
+ * ============================================================================
+ *
+ * The lib object is automatically available in your game code via "lib"
+ * This is READ-ONLY reference documentation - lib code is owned by Astrocade.
+ *
+ * Your game's entry point:
+ *
+ *   function run(mode) {
+ *     // mode is 'edit' or 'play'
+ *     // window.gameConfig is already set up before run() is called
+ *   }
+ *
+ * If you remove this function the game will not run.
+ */
+
+
+/* ============================================================================
+ * TYPE DEFINITIONS
+ * ============================================================================ */
+
+/**
+ * @typedef {Object} LeaderboardEntry
+ * @property {string} username - The player's username
+ * @property {string|null} profilePicture - URL to profile picture, or null
+ * @property {number} score - The player's score
+ */
+
+/**
+ * @typedef {Object} LeaderboardResponse
+ * @property {LeaderboardEntry[]} entries - Array of leaderboard entries
+ * @property {number|null} userRank - Current user's rank, or null if not ranked
+ * @property {boolean} [success] - Whether the operation succeeded
+ */
+
+/**
+ * @typedef {Object} UserGameStateResponse
+ * @property {string} userId - The user's ID
+ * @property {string} gameId - The game's ID
+ * @property {Object|null} state - The saved state, or null if none exists
+ * @property {boolean} [success] - Whether the operation succeeded
+ */
+
+
+/* ============================================================================
+ * GLOBALS
+ * ============================================================================ */
+
+/**
+ * The game's configuration state.
+ * Automatically available before run() is called.
+ * In edit mode, changes are tracked for undo/redo.
+ *
+ * @type {Object}
+ */
+var gameConfig = window.gameConfig;
+
+/**
+ * Current game mode. Use to conditionally enable editor features.
+ *
+ * @type {'edit' | 'play'}
+ */
+var mode = window.mode;
+
+
+/* ============================================================================
+ * CORE FUNCTIONS
+ * ============================================================================ */
+
+/**
+ * Retrieves an asset by its ID from the asset map.
+ *
+ * @param {string} id - The asset ID
+ * @returns {Object|undefined} The asset object with these properties, or undefined if not found:
+ *   - url: CDN URL for the asset. Set img.crossOrigin = 'anonymous' before img.src when loading it, so lib.share can read it, or a 2D canvas that draws it
+ *   - type: "image", "audio", or "animation"
+ *   - aspect_ratio: [width, height] ratio (e.g., [1536, 1024]) - images only
+ *   - size_hint: suggested display size - images only
+ *   - view: perspective hint (e.g., "top-down", "side-view", "front-view") - images only
+ *   - outline: collision/selection shape - images only
+ *     - box: { type: "box", center: [x, y], size: [w, h] }
+ *     - circle: { type: "circle", center: [x, y], radius: r }
+ *     - polygon: { type: "polygon", points: [[x, y], ...] }
+ *   - loop: "true" or "false" - whether audio should repeat - audio only
+ *   - duration_secs: duration in seconds - audio only
+ */
+lib.getAsset = function(id) {};
+
+/**
+ * Debug logging. Messages are forwarded to the host environment console.
+ *
+ * @param {string} message - The message to log
+ */
+lib.log = function(message) {};
+
+/**
+ * Displays a game-wide settings panel in the host UI.
+ * Call once in run() to register persistent game parameters.
+ *
+ * @param {Object} options
+ * @param {string} options.name - Display name for the settings panel
+ * @param {Object} options.params - Map of display names to parameter configs
+ *   Each param config has:
+ *   - key: path into gameConfig (e.g., 'settings.difficulty')
+ *   - type: 'slider' | 'dropdown' | 'color' | 'checkbox' | 'string' | 'number'
+ *   - min, max, step: for 'slider' type
+ *   - options: [{label, value}] for 'dropdown' type
+ *   - onChange(value): optional callback; if omitted, auto-updates gameConfig at key
+ */
+lib.showGameParameters = function(options) {};
+
+
+/* ============================================================================
+ * LEADERBOARD
+ * ============================================================================ */
+
+/**
+ * Submits the current player's score to the game's leaderboard.
+ * Throws if game is not saved or user is not authenticated.
+ *
+ * @param {number} score - The player's score
+ * @param {number} [numEntries] - Optional: number of top entries to return
+ * @returns {Promise<LeaderboardResponse>}
+ */
+lib.addPlayerScoreToLeaderboard = async function(score, numEntries) {};
+
+/**
+ * Retrieves the top N entries from the game's leaderboard.
+ *
+ * @param {number} [numEntries] - Optional: number of entries to retrieve
+ * @returns {Promise<LeaderboardResponse>}
+ */
+lib.getTopNEntriesFromLeaderboard = async function(numEntries) {};
+
+
+/* ============================================================================
+ * USER GAME STATE (Save/Load)
+ * ============================================================================ */
+
+/**
+ * Persists the user's game progress to the server.
+ * State must be JSON-serializable (no functions, circular refs, etc).
+ * Each user has one save slot per game; always pass the full latest state
+ * (the slot is overwritten, not merged).
+ *
+ * Call whenever meaningful state changes — level complete, item earned,
+ * settings changed, or a short settle after the player stops interacting.
+ * Keep state compact and bounded — store what's needed to resume, and never let
+ * a saved array (inventory, history, gallery) grow without a cap.
+ *
+ * @param {Object} state - The full game state to save
+ * @returns {Promise<UserGameStateResponse>}
+ */
+lib.saveUserGameState = async function(state) {};
+
+/**
+ * Retrieves the user's previously saved game state.
+ *
+ * @returns {Promise<UserGameStateResponse>}
+ */
+lib.getUserGameState = async function() {};
+
+/**
+ * Deletes the user's saved game state.
+ * Use for "New Game" or reset functionality.
+ *
+ * @returns {Promise<{success: boolean}>}
+ */
+lib.deleteUserGameState = async function() {};
+
+
+/* ============================================================================
+ * SHARING
+ * ============================================================================ */
+
+/**
+ * Opens Astrocade's share sheet with a link to this game, previewed with image, title
+ * and description. Call it from the player's tap, as lib.share?.(...): older app
+ * versions lack it. It resolves when the sheet closes.
+ * Draw image at 720 x 1080 and keep x 79-641, y 940-1041 clear for the preview's PLAY
+ * button. A WebGL canvas (Phaser, Three.js) reads blank outside the task that rendered
+ * it: render and drawImage it with no await between, or in Phaser use the image
+ * this.game.renderer.snapshot(callback) passes.
+ *
+ * @param {Object} [options]
+ * @param {HTMLCanvasElement|HTMLImageElement|string} [options.image] - A canvas, a loaded image, or a PNG or JPEG data: URL
+ * @param {string} [options.title] - Up to 48 characters; the preview adds the game's name
+ * @param {string} [options.description] - Up to 120 characters
+ * @param {string} [options.text] - A message sent with the link where the app takes one; up to 140 characters
+ * @returns {Promise<void>}
+ */
+lib.share = async function(options) {};
+
+
+/* ============================================================================
+ * DEVICE DETECTION
+ * ============================================================================ */
+
+/**
+ * Detects whether touch controls should be used.
+ * Returns true on mobile/tablet devices (coarse pointer or no hover).
+ *
+ * @returns {boolean} true if touch controls are appropriate
+ */
+lib.shouldUseTouchControls = function() {};
+
+
+/* ============================================================================
+ * ANIMATION
+ * ============================================================================ */
+
+/**
+ * @typedef {Object} AnimationPlayer
+ * @property {function(number): void} update - Advances animation based on timestamp
+ * @property {function(CanvasRenderingContext2D, number, number, number, number): void} draw - Draws current frame
+ * @property {function(): {index: number, frame: {x: number, y: number, w: number, h: number}|undefined, total: number}} getCurrentFrame - Gets current frame info
+ * @property {function(): void} reset - Resets animation to first frame
+ */
+
+/**
+ * Creates an animation player for sprite sheet animations.
+ * The assetId should reference an asset with animation data.
+ *
+ * @param {string} assetId - The animation asset ID
+ * @returns {AnimationPlayer|null} The animation player, or null if not found
+ *
+ * @example
+ * const anim = lib.getAnimationPlayer('player_run');
+ * function gameLoop(timestamp) {
+ *   anim.update(timestamp);
+ *   anim.draw(ctx, x, y, 64, 64);
+ *   requestAnimationFrame(gameLoop);
+ * }
+ */
+lib.getAnimationPlayer = function(assetId) {};
+
+/**
+ * Preloads an animation's sprite sheet for smoother playback.
+ * Call during initialization to avoid loading delays.
+ *
+ * @param {string} assetId - The animation asset ID
+ * @returns {Promise<void>}
+ */
+lib.preloadAnimation = async function(assetId) {};
+
+
+/* ============================================================================
+ * LLM (Chat Completions)
+ * ============================================================================ */
+
+/**
+ * @typedef {Object} LlmMessage
+ * @property {'user' | 'assistant'} role - Speaker for this turn
+ * @property {string} content - Message text
+ */
+
+/**
+ * @typedef {Object} LlmConfig
+ * @property {number} [temperature] - 0..2
+ * @property {number} [maxOutputTokens] - 1..4,096
+ */
+
+/**
+ * Calls a chat-completion LLM with the given conversation. Only use when output
+ * depends on runtime state that couldn't be authored upfront (free-form player
+ * input, accumulated in-session choices). Fixed dialogue, flavor text, and
+ * canned hints belong in code or gameConfig — don't fetch what you could author.
+ *
+ * Don't use for game logic, scoring, physics, per-frame work, or anything
+ * requiring determinism.
+ *
+ * Async; can throw on rate limit, network failure, timeout, or all-empty
+ * messages. Wrap in try/catch with a non-LLM fallback so the game keeps working
+ * when the call fails. Empty/whitespace-only messages are silently dropped
+ * before sending — safe to feed a running chat history without sanitizing.
+ *
+ * Rate-limited server-side. Debounce user-triggered calls, cache repeated
+ * prompts, never call per frame.
+ *
+ * result.text is a string. For structured output, instruct the model in
+ * systemPrompt to reply with JSON and parse defensively (JSON.parse inside
+ * try/catch with a non-LLM fallback).
+ *
+ * Caps: 100 messages, 50,000 chars/message, 200,000 chars aggregate, 10,000
+ * chars systemPrompt.
+ *
+ * @param {Object} options
+ * @param {LlmMessage[]} options.messages - Conversation so far
+ * @param {string} [options.systemPrompt] - Persona / instructions
+ * @param {LlmConfig} [options.config] - Sampling controls
+ * @returns {Promise<{text: string}>}
+ *
+ * @example
+ * try {
+ *   const reply = await lib.llm({
+ *     messages: [{ role: 'user', content: 'Greet the player as a grumpy wizard.' }],
+ *     systemPrompt: 'You are a wizard NPC. Reply in one short sentence.',
+ *     config: { temperature: 0.8, maxOutputTokens: 60 },
+ *   });
+ *   showDialogue(reply.text);
+ * } catch (err) {
+ *   showDialogue('The wizard grumbles incoherently.');
+ * }
+ */
+lib.llm = async function(options) {};
+
+
+/* ============================================================================
+ * DEVICE FEATURES: VIBRATION AND MOTION
+ * ============================================================================ */
+
+/**
+ * lib.haptics plays the phone's vibration motor, and lib.motion reads tilt and shake
+ * from its motion sensors; use tilt and shake only for a wish that asks for them. Every
+ * member exists on every host, and no call ever throws.
+ * Where a host can't serve a feature, haptics are silent and, once lib.motion.start() is
+ * called, tilt follows drag or the arrow keys, so a tilt game needs no touch alternative
+ * or denial screen of its own. Shake has no stand-in: an action on onShake needs a tap too.
+ * rotationRate reads 0 on phones without a gyroscope, even once start() resolves 'granted', so a
+ * game played by turning the phone keeps a touch way to play as well.
+ *
+ * Call them on lib itself (lib.haptics.play, lib.motion.tilt), with no feature checks,
+ * and never through another name for lib or a function that returns it: the platform
+ * reads which device features a game uses from these calls. New device code uses lib, never
+ * navigator.vibrate, DeviceMotionEvent.requestPermission or raw devicemotion and
+ * deviceorientation listeners; raw calls already in a game stay unless the wish changes them.
+ */
+
+/**
+ * @typedef {Object} HapticEffect
+ * @property {number} [intensity] - 0..1, how strong. Default 0.6
+ * @property {number} [sharpness] - 0..1, from a soft thump (0) to a crisp click (1). Default 0.5
+ * @property {number} [duration] - Milliseconds ({ duration: 300 } is a 0.3 s buzz). 0 (default) is one tap; above 0 is a buzz of that length, at most 1000
+ * @property {number} [delay] - ms of pause after the previous effect ends, inside a pattern; ignored on the first effect, at most 1000. Default 0. To pause first, lead with { intensity: 0, duration: ms }
+ */
+
+/**
+ * @typedef {'tick'|'tap'|'thud'|'success'|'warning'|'error'} HapticPreset
+ */
+
+/**
+ * Haptic presets, as (intensity, sharpness), with the ms between effects:
+ *
+ * | Preset | Effects | Use for |
+ * |---|---|---|
+ * | tick | (0.35, 1.0) | A UI tick, at least 50 ms apart |
+ * | tap | (0.6, 0.7) | Tapping an object |
+ * | thud | (1.0, 0.2) | A big hit or a heavy landing |
+ * | success | (0.6, 0.8), 90, (1.0, 0.8) | A win, a level cleared |
+ * | warning | (0.8, 0.4), 120, (0.8, 0.4) | Danger close, time running out |
+ * | error | (1.0, 0.3) three times, 70 apart | A fail, a wrong move |
+ */
+
+/**
+ * Haptic limits. All the effects played in one JavaScript turn collapse to the strongest
+ * one, so play several in a row as one pattern. The phone plays at most 20 effects a
+ * second, in bursts of up to 6, and a pattern of more than one effect at most every
+ * 500 ms; it drops the rest. A pattern holds at most 8 effects, and a buzz lasts at
+ * most 1000 ms.
+ */
+
+/**
+ * True where the phone can vibrate for this game. Never make a haptic the only feedback,
+ * so a game rarely needs to read it.
+ *
+ * @type {boolean}
+ */
+lib.haptics.supported;
+
+/**
+ * Plays one effect, a pattern of up to 8 effects in order, or a preset. Fire and forget.
+ * With no argument it plays a default tap (intensity 0.6, sharpness 0.5), softer than the
+ * 'tap' preset; an unknown preset name plays nothing. Use it for player-caused physical events: a hit, a landing, a pickup,
+ * a win. Never call it every frame or on every motion sample.
+ *
+ * @param {HapticEffect|HapticEffect[]|HapticPreset} [effect] - What to play
+ * @returns {void}
+ */
+lib.haptics.play = function(effect) {};
+
+/**
+ * Starts a continuous rumble, or changes the one running. Use it for a continuous
+ * physical action: an engine, rolling, charging. Call it again with new values to steer
+ * it, and stop() when the action ends and when the game ends. It also ends when the game
+ * is paused or left, or 5 s after the last start(). An intensity of 0 stops it.
+ *
+ * @param {Object} [level] - How strong and how sharp
+ * @param {number} [level.intensity] - 0..1. Default 0.6
+ * @param {number} [level.sharpness] - 0..1. Default 0.5
+ * @returns {void}
+ */
+lib.haptics.start = function(level) {};
+
+/**
+ * Ends the rumble. Effects already playing finish.
+ *
+ * @returns {void}
+ */
+lib.haptics.stop = function() {};
+
+/**
+ * @typedef {Object} Tilt
+ * @property {number} x - -1..1; +x when the phone tilts right
+ * @property {number} y - -1..1; +y when it tilts toward the bottom of the screen
+ * @property {'sensor'|'touch'|'keys'} source - The motion sensor once start() resolves 'granted'; otherwise drag ('touch') or the arrow keys ('keys')
+ */
+
+/**
+ * @typedef {Object} MotionSample
+ * @property {number} t - ms on the performance.now() / requestAnimationFrame clock
+ * @property {number} interval - ms since the previous sample; 0 for the first
+ * @property {{x: number, y: number, z: number}} gravity - m/s^2, in the screen's axes: x right, y toward the top, z out of the screen. Fused with the gyroscope where the phone has a trusted one; otherwise the raw accelerometer, which includes the phone's own movement
+ * @property {{x: number, y: number, z: number}} linear - Acceleration without gravity, m/s^2; zeros where the phone can't tell
+ * @property {{x: number, y: number, z: number}} rotationRate - Degrees per second around the screen's x, y and z axes; 0 on phones without a gyroscope
+ */
+
+/**
+ * False where no motion sensor can reach the game. Once start() is called, tilt still works
+ * by drag or the arrow keys, so a game rarely needs to read it.
+ *
+ * @type {boolean}
+ */
+lib.motion.supported;
+
+/**
+ * Starts tilt and shake. Call it from a click (or touchend) handler, never pointerdown:
+ * iPhone asks the player only inside a real gesture, and a finger's pointerdown isn't one.
+ * Call it once per player action, never in a loop. It never rejects, but can take
+ * seconds, so start play without waiting for it and never block the first frame or the
+ * game loop on it. Unless it resolves 'granted', tilt follows drag or the arrow keys: never
+ * fake sensor data, and one line of state is enough ("Tilt isn't available here").
+ * Calling it again while running changes responsiveness without a prompt.
+ *
+ * responsiveness picks how fast tilt follows the phone: 'snappy' for steering, 'balanced'
+ * (the default) for rolling, 'smooth' for balancing and slow aiming.
+ *
+ * @param {Object} [options] - How fast tilt follows the phone
+ * @param {'snappy'|'balanced'|'smooth'} [options.responsiveness] - Default 'balanced'
+ * @returns {Promise<'granted'|'denied'|'unavailable'>}
+ */
+lib.motion.start = async function(options) {};
+
+/**
+ * Stops tilt and shake, and the drag and arrow-key fallback.
+ *
+ * @returns {void}
+ */
+lib.motion.stop = function() {};
+
+/**
+ * Makes the phone's current pose neutral. Works while tilt.source is 'sensor'; use it for
+ * a recenter button.
+ *
+ * @returns {void}
+ */
+lib.motion.recenter = function() {};
+
+/**
+ * The live tilt, read every frame. It is already calibrated, smoothed, dead-zoned (2
+ * degrees) and shaped, reaching 1 at 25 degrees: never filter, smooth, dead-zone or
+ * calibrate it again. Its axes are the canvas's: steer by setting a velocity from it
+ * (ship.vx = lib.motion.tilt.x * MAX_SPEED), roll by adding it as an acceleration
+ * (ball.vx += lib.motion.tilt.x * ACCEL * dt), balance by setting an angle
+ * (tray.angle = lib.motion.tilt.x * MAX_ANGLE). Move objects with it, never the whole scene.
+ *
+ * @type {Tilt}
+ */
+lib.motion.tilt;
+
+/**
+ * Degrees per second around the screen's x, y and z axes, unfiltered. 0 on phones without a
+ * gyroscope (many budget Android phones), even once start() resolves 'granted'.
+ *
+ * @type {{x: number, y: number, z: number}}
+ */
+lib.motion.rotationRate;
+
+/**
+ * Calls back on a deliberate shake of the phone: three quick jolts back and forth within
+ * 1 s, then 600 ms before the next. Fires only once start() has resolved 'granted'. The motor
+ * shakes the phone too, so a shake never registers while a rumble runs or within 150 ms of
+ * an effect: don't rumble while the player shakes. Never ask the player to throw or drop the phone.
+ *
+ * @param {function(): void} callback - Called on each shake
+ * @returns {function(): void} Call it to stop listening
+ */
+lib.motion.onShake = function(callback) {};
+
+/**
+ * Every motion sample once motion is granted, 60 to 100 Hz, on the requestAnimationFrame
+ * clock. Only for gestures tilt and onShake don't cover; tilt is already the steering input.
+ *
+ * @param {function(MotionSample): void} callback - Gets each MotionSample
+ * @returns {function(): void} Call it to stop listening
+ */
+lib.motion.onSample = function(callback) {};
+
+
+/* ============================================================================
+ * DEVICE FEATURES: CAMERA AND MICROPHONE
+ * ============================================================================ */
+
+/**
+ * lib.camera and lib.mic open the phone's camera and microphone, only for a wish that asks
+ * for them. Every member exists on every host, except onWord and wordSupport on older app
+ * versions, and no call ever throws. Where the host, the
+ * phone or the player can't give the game the camera or the microphone, start() resolves
+ * 'denied' or 'unavailable', and lib has no stand-in: every camera or microphone game needs
+ * a way to play without it, by touch (hold to blow, tap to jump, a drawn face). Keep that way
+ * after 'granted' too: the camera and microphone stop while play is over or the app is away,
+ * and lib brings them back by itself, so lib.camera.video and lib.mic.stream can be null for a
+ * moment; never treat that as lost for good. New capture code uses lib, never
+ * navigator.mediaDevices, getUserMedia or SpeechRecognition.
+ *
+ * What they capture stays on the device: never send it anywhere, save it with
+ * lib.saveUserGameState, put it on a leaderboard or pass it to lib.llm. When a wish asks to
+ * keep a capture or have the AI judge it, use it in this session only and say so in one
+ * sentence.
+ */
+
+/**
+ * @typedef {Object} CameraOptions
+ * @property {'user'|'environment'} [facing] - 'user' (the default) faces the player; 'environment' faces away
+ * @property {number} [width] - Pixels; without width and height, 1280 x 720, or 640 x 360 on a low-end phone
+ * @property {number} [height] - Pixels
+ * @property {number} [frameRate] - Frames a second
+ */
+
+/**
+ * True where a camera can reach the game. start() tells the game for sure, so a game rarely
+ * needs to read it.
+ *
+ * @type {boolean}
+ */
+lib.camera.supported;
+
+/**
+ * Starts the camera. Call it once, from the click that starts play ({ once: true }): the
+ * first call asks the player, and a call outside play resolves 'unavailable' without asking.
+ * Start play without waiting for it. The camera keeps running across a pause, stops when play
+ * ends, and lib brings it back by itself when play resumes.
+ *
+ * @param {CameraOptions} [options] - Which camera, and how big
+ * @returns {Promise<'granted'|'denied'|'unavailable'>}
+ */
+lib.camera.start = async function(options) {};
+
+/**
+ * Stops the camera.
+ *
+ * @returns {void}
+ */
+lib.camera.stop = function() {};
+
+/**
+ * A playing, muted <video> of the camera while it runs, else null. It isn't on the page: draw
+ * it with ctx.drawImage(lib.camera.video, ...), use it as a WebGL texture, or append it
+ * behind a transparent canvas. The 'user' camera isn't mirrored: draw it flipped so the
+ * player sees a mirror.
+ *
+ * @type {HTMLVideoElement|null}
+ */
+lib.camera.video;
+
+/**
+ * The camera's MediaStream from a granted start() until stop(), else null; while lib brings the
+ * camera back it is still the last stream, its track ended. Analyse it here only: never record it or
+ * connect it to a peer. lib replaces it when it brings the camera back, so read it each time.
+ *
+ * @type {MediaStream|null}
+ */
+lib.camera.stream;
+
+/**
+ * The current picture as a Blob the game can draw or edit, never mirrored; null when the
+ * camera isn't running. Keep it in memory only.
+ *
+ * @param {Object} [options] - The picture's size and format
+ * @param {number} [options.maxSize] - The long edge in pixels, at most. Default 1280
+ * @param {'image/jpeg'|'image/png'} [options.type] - Default 'image/jpeg'
+ * @param {number} [options.quality] - 0..1, JPEG only
+ * @returns {Promise<Blob|null>}
+ */
+lib.camera.snapshot = async function(options) {};
+
+/**
+ * True where a microphone can reach the game. start() tells the game for sure, so a game
+ * rarely needs to read it.
+ *
+ * @type {boolean}
+ */
+lib.mic.supported;
+
+/**
+ * Starts the microphone. Call it once, from the click that starts play ({ once: true }):
+ * the first call asks the player, and a call outside play resolves 'unavailable' without
+ * asking. Start play without waiting for it. lib brings the microphone back by itself after
+ * play resumes or the player returns to the app. The raw microphone: no echo cancellation,
+ * noise suppression or auto gain.
+ *
+ * @returns {Promise<'granted'|'denied'|'unavailable'>}
+ */
+lib.mic.start = async function() {};
+
+/**
+ * Stops the microphone.
+ *
+ * @returns {void}
+ */
+lib.mic.stop = function() {};
+
+/**
+ * 0..1, the microphone's smoothed loudness, read every frame: 0 is a quiet room and 1 a
+ * shout or a blow on the microphone. 0 while it isn't running.
+ *
+ * @type {number}
+ */
+lib.mic.level;
+
+/**
+ * Calls back on a sharp loud onset: a clap, a shout, a burst of breath. At most one every
+ * 250 ms. For words the player says, use onWord.
+ *
+ * @param {function({level: number}): void} callback - Gets the onset's loudness, 0..1
+ * @returns {function(): void} Call it to stop listening
+ */
+lib.mic.onPeak = function(callback) {};
+
+/**
+ * Calls back when the player says one of the game's words while the microphone runs (after
+ * start() resolves 'granted'). The phone recognizes them itself, from the game's own
+ * microphone, in one language at a time: the newest call's. An entry is a word, phrase or
+ * name in the language's own script ('rocket', 'open sesame', 'Taylor Swift', '你好'), or an
+ * array of spellings that all count (['7', 'seven'], ['The Rock', 'Dwayne Johnson']). It fires
+ * about 0.3 s after the word ends, once each time it's said. The newest 16 lists not yet
+ * stopped are heard, up to 256 entries each, so stop a list the game no longer needs.
+ *
+ * Choose distinctive real words or names that sound unlike each other, ideally of two or more
+ * syllables ('rocket', 'thunder', 'banana'); short words that sound like others ('go', 'up',
+ * 'two') and made-up words are rarely heard.
+ * Write Chinese in Han characters, two or more per entry. Keep music low while it listens:
+ * the microphone hears the game too. It stays silent where the phone can't hear words (an
+ * older phone, a language it lacks), so every spoken action keeps a touch way. Older app
+ * versions lack it: call it as lib.mic.onWord?.(words, callback) and its stop function as
+ * stop?.().
+ *
+ * @param {Array<string|string[]>} words - The words, phrases or names to listen for
+ * @param {function({word: string, index: number}): void} callback - Gets the entry's first
+ *   spelling and its position in words; the game never learns what else the player said
+ * @param {{language?: string}} [options] - language: BCP 47, default 'en-US' ('zh-CN' for
+ *   Mandarin, 'es-ES', 'ja-JP')
+ * @returns {function(): void} Call it to stop listening
+ */
+lib.mic.onWord = function(words, callback, options) {};
+
+/**
+ * Whether the phone can hear language now: 'ready' or 'unavailable'. Use it only to choose
+ * the prompt ("Say it!" or "Tap it!"), and call onWord either way: that is what offers the
+ * player a missing language. Older app versions lack it: call it as
+ * lib.mic.wordSupport?.(language), and treat undefined as 'unavailable'.
+ *
+ * @param {string} [language] - BCP 47, default 'en-US'
+ * @returns {Promise<'ready'|'unavailable'>}
+ */
+lib.mic.wordSupport = async function(language) {};
+
+/**
+ * The microphone's MediaStream from a granted start() until stop(), else null; while lib brings the
+ * microphone back it is still the last stream, its track ended, so a gap reads as a quiet
+ * microphone. Analyse it here only (an AudioContext for pitch): never record it or connect it to a
+ * peer. lib replaces it when it brings the microphone back, so read it when you build an analyser,
+ * and build again when it changes.
+ *
+ * @type {MediaStream|null}
+ */
+lib.mic.stream;
+

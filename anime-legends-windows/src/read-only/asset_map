@@ -1,0 +1,55 @@
+// Asset Map (Read-Only)
+// Edit assets in the Media tab.
+// Use these IDs alongside lib to reference assets in your code:
+//
+// Example: lib.getAsset["player_sprite"]
+
+const assets = {
+  "hero_rimuru": {
+    "url": "C:\\Users\\mille\\Desktop\\src\\assets\\images\\hero_rimuru.png",
+    "aspect_ratio": [
+      964,
+      1484
+    ]
+  },
+  "hero_goku": {
+    "url": "C:\\Users\\mille\\Desktop\\src\\assets\\images\\hero_goku.png",
+    "type": "image",
+    "aspect_ratio": [
+      457,
+      742
+    ]
+  },
+  "hero_bulma": {
+    "url": "C:\\Users\\mille\\Desktop\\src\\assets\\images\\hero_bulma.png",
+    "type": "image",
+    "aspect_ratio": [
+      617,
+      1514
+    ]
+  },
+  "bf_village": {
+    "url": "C:\\Users\\mille\\Desktop\\src\\assets\\images\\bf_village.png",
+    "type": "image",
+    "aspect_ratio": [
+      1024,
+      1024
+    ]
+  },
+  "bf_canyon": {
+    "url": "C:\\Users\\mille\\Desktop\\src\\assets\\images\\bf_canyon.png",
+    "type": "image",
+    "aspect_ratio": [
+      1024,
+      1024
+    ]
+  },
+  "bf_frost": {
+    "url": "C:\\Users\\mille\\Desktop\\src\\assets\\images\\bf_frost.png",
+    "type": "image",
+    "aspect_ratio": [
+      1024,
+      1024
+    ]
+  }
+};

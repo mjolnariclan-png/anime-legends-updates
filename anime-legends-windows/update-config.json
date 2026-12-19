@@ -1,0 +1,6 @@
+{
+  "provider": "github",
+  "owner": "YOUR-GITHUB-USERNAME",
+  "repo": "anime-legends-updates",
+  "channel": "latest"
+}

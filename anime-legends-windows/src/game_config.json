@@ -1,0 +1,10 @@
+{
+  "startingGold": 150,
+  "startingLives": 20,
+  "defaultBattlefield": 2,
+  "persistent_storage_config": {
+    "leaderboard": {
+      "sort_ascending": false
+    }
+  }
+}

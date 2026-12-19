@@ -1,0 +1,59 @@
+{
+  "name": "anime-legends-guardians",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Windows Edition of Anime Legends: Guardians of the Lost Realms",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --publish never",
+    "test": "node --test src/tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.animelegends.guardians",
+    "productName": "Anime Legends - Guardians of the Lost Realms",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "src/**/*",
+      "package.json",
+      "update-config.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "YOUR-GITHUB-USERNAME",
+        "repo": "anime-legends-updates",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "type": "module",
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  }
+}
